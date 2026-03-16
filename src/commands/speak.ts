@@ -2,6 +2,8 @@ import { Command } from "commander";
 import { writeFile } from "node:fs/promises";
 import { NarraClient, getToken } from "../client.js";
 import { addOutputOptions, resolveFormat, emitResult, emitError } from "../utils/output.js";
+import { validateSpeed, validateText } from "../utils/validate.js";
+import { readStdin } from "../utils/stdin.js";
 
 const DEFAULT_VOICE_ID = "4010d0bd03bf4729a690585b8dc4bf42";
 const DEFAULT_SPEED = 0.9;
@@ -9,14 +11,14 @@ const DEFAULT_SPEED = 0.9;
 export function createSpeakCommand(): Command {
   const cmd = new Command("speak")
     .description("Convert text to speech")
-    .argument("<text>", "Text to convert to speech")
+    .argument("[text]", "Text to convert (use '-' to read from stdin)")
     .option("--voice <id>", "Voice ID", process.env.NARRA_VOICE_ID ?? DEFAULT_VOICE_ID)
     .option("--speed <number>", "Speech speed (0.5-2.0)", String(DEFAULT_SPEED))
     .option("-o, --output <file>", "Output file path");
 
   addOutputOptions(cmd);
 
-  cmd.action(async (text: string, options: {
+  cmd.action(async (textArg: string | undefined, options: {
     voice: string;
     speed: string;
     output?: string;
@@ -24,8 +26,16 @@ export function createSpeakCommand(): Command {
   }) => {
     const format = resolveFormat(options);
     try {
+      let text: string;
+      if (textArg === "-" || textArg === undefined) {
+        text = await readStdin();
+      } else {
+        text = textArg;
+      }
+
+      text = validateText(text);
+      const speed = validateSpeed(options.speed);
       const client = new NarraClient(getToken());
-      const speed = parseFloat(options.speed);
       const outFile = options.output ?? `narra-${Date.now()}.mp3`;
 
       if (format === "text") {

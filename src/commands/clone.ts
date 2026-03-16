@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { resolve, basename } from "node:path";
 import { NarraClient, getToken } from "../client.js";
 import { addOutputOptions, resolveFormat, emitResult, emitError } from "../utils/output.js";
+import { validateFilePath } from "../utils/validate.js";
 
 export function createCloneCommand(): Command {
   const cmd = new Command("clone")
@@ -18,6 +19,7 @@ export function createCloneCommand(): Command {
     const format = resolveFormat(options);
     try {
       const absPath = resolve(audioFile);
+      validateFilePath(absPath);
       const title = options.name ?? basename(absPath).replace(/\.[^.]+$/, "");
       const client = new NarraClient(getToken());
 
